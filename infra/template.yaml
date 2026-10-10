@@ -70,7 +70,7 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: lambda:InvokeFunction
-                Resource: !GetAtt RemoveGigFromUpcomingPlaylist.Arn
+                Resource: !GetAtt RemoveGigFromUpcomingPlaylistSpotify.Arn
 
 
   #########################
@@ -465,11 +465,11 @@ Resources:
       Layers:
         - !Ref AuthLibs
 
-  AddGigToUpcomingPlaylist:
+  AddGigToUpcomingPlaylistSpotify:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub "add-gig-to-upcoming-playlist-${Environment}"
-      CodeUri: ../functions/add_gig_to_upcoming_playlist/
+      FunctionName: !Sub "add-gig-to-upcoming-playlist-spotify-${Environment}"
+      CodeUri: ../functions/add_gig_to_upcoming_playlist_spotify/
       Description: Updates upcoming playlist in response to gigs DynamoDB table updates
       Environment:
         Variables:
@@ -479,7 +479,7 @@ Resources:
               - "https://app.giglist.rocks/spotify-integration-callback"
               - !Sub "https://${Environment}.giglist.rocks/spotify-integration-callback"
           KEY_ID: !GetAtt RefreshTokenKMSKey.KeyId
-          REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylist.Arn
+          REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylistSpotify.Arn
           SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
           TABLE_NAME: !Sub "gigs_${Environment}"
       Policies:
@@ -539,11 +539,11 @@ Resources:
       Layers:
         - !Ref SharedLibs
 
-  RemoveGigFromUpcomingPlaylist:
+  RemoveGigFromUpcomingPlaylistSpotify:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub "remove-gig-from-upcoming-playlist-${Environment}"
-      CodeUri: ../functions/remove_gig_from_upcoming_playlist/
+      FunctionName: !Sub "remove-gig-from-upcoming-playlist-spotify-${Environment}"
+      CodeUri: ../functions/remove_gig_from_upcoming_playlist_spotify/
       Description: Removes tracks from upcoming playlist in response to scheduled events
       Environment:
         Variables:
@@ -596,7 +596,7 @@ Resources:
       Description: Reconciles a user's upcoming playlist with the gigs database table
       Environment:
         Variables:
-          REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylist.Arn
+          REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylistSpotify.Arn
           SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
           TABLE_NAME: !Sub "gigs_${Environment}"
       Policies:
@@ -721,9 +721,9 @@ Resources:
 
 
 Outputs:
-  AddGigToUpcomingPlaylistFunctionArn:
-    Value: !GetAtt AddGigToUpcomingPlaylist.Arn
-  RemoveGigFromUpcomingPlaylistFunctionArn:
-    Value: !GetAtt RemoveGigFromUpcomingPlaylist.Arn
+  AddGigToUpcomingPlaylistSpotifyFunctionArn:
+    Value: !GetAtt AddGigToUpcomingPlaylistSpotify.Arn
+  RemoveGigFromUpcomingPlaylistSpotifyFunctionArn:
+    Value: !GetAtt RemoveGigFromUpcomingPlaylistSpotify.Arn
   StaticSiteDomain:
     Value: !GetAtt CloudFrontDistribution.DomainName
