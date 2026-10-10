@@ -72,6 +72,32 @@ Resources:
                 Action: lambda:InvokeFunction
                 Resource: !GetAtt RemoveGigFromUpcomingPlaylistSpotify.Arn
 
+  PipeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: pipes.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PipePermissions
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:DescribeStream
+                  - dynamodb:GetRecords
+                  - dynamodb:GetShardIterator
+                  - dynamodb:ListStreams
+                Resource: !GetAtt GigsTable.StreamArn
+              - Effect: Allow
+                Action: events:PutEvents
+                Resource: !GetAtt GigsEventBus.Arn
+
 
   #########################
   ##### Site contents #####
@@ -324,6 +350,29 @@ Resources:
         DNSName: !Ref CognitionDomainAliasTarget
         HostedZoneId: Z2FDTNDATAQYW2 # Same for all CloudFront apps
 
+  ############################
+  ########## Events ##########
+  ############################
+
+  GigsEventBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: gigs-event-bus
+
+  GigsPipe:
+    Type: AWS::Pipes::Pipe
+    Properties:
+      RoleArn: !GetAtt PipeRole.Arn
+      Source: !GetAtt GigsTable.StreamArn
+      SourceParameters:
+        DynamoDBStreamParameters:
+          StartingPosition: LATEST
+          BatchSize: 10
+      Target: !GetAtt GigsEventBus.Arn
+      TargetParameters:
+        EventBridgeEventBusParameters:
+          Source: gigs.dynamodb
+          DetailType: DynamoDBRecord
 
   ############################
   ##### Lambda functions #####
