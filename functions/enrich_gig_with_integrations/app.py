@@ -23,6 +23,7 @@ def lambda_handler(events, context: LambdaContext):
     deserializer = TypeDeserializer()
 
     for event in events:
+        # FIXME: why isn't this handled by the model's decode method?
         new_image = {
             key: deserializer.deserialize(value)
             for key, value in event["dynamodb"]["NewImage"].items()

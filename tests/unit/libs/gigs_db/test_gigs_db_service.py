@@ -1,11 +1,11 @@
 from datetime import date
 from unittest.mock import Mock
-from uuid import UUID
 
 import pytest
 from boto3.dynamodb.conditions import Key
 
-from gigs_db.gigs_db_service import GigsDbService, Gig, Integration, IntegrationType
+from gigs_api import IntegrationType
+from gigs_db.gigs_db_service import GigsDbService, Gig, Integration
 
 
 class TestGetUserById:

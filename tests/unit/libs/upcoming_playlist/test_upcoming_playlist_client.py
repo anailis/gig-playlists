@@ -30,22 +30,6 @@ def fixed_date(monkeypatch):
 
 
 @pytest.fixture()
-def table():
-    table = Mock()
-    table.query.return_value = {
-        "Items": [
-            {
-                "id": USER_ID,
-                "userId": USER_ID,
-                "displayName": "user",
-                "upcomingPlaylistId": PLAYLIST_ID,
-            }
-        ]
-    }
-    return table
-
-
-@pytest.fixture()
 def scheduler():
     scheduler = Mock()
     return scheduler
@@ -71,9 +55,9 @@ def gig():
     )
 
 
-def test_gig_is_in_future(table, spotify_client, scheduler, gig):
+def test_gig_is_in_future(spotify_client, scheduler, gig):
     upcoming_client = UpcomingPlaylistClient(
-        table, scheduler, spotify_client, TARGET_ARN, ROLE_ARN
+        PLAYLIST_ID, scheduler, spotify_client, TARGET_ARN, ROLE_ARN
     )
     gigs_by_user = upcoming_client.process_gigs([gig])
 
@@ -101,7 +85,7 @@ def test_gig_is_in_future(table, spotify_client, scheduler, gig):
     assert ARTIST_ID == gigs_by_user[USER_ID][0]
 
 
-def test_gig_is_in_past(table, spotify_client, scheduler):
+def test_gig_is_in_past(spotify_client, scheduler):
     gig = Gig.model_construct(
         **{
             "id": "GIG#1",
@@ -113,7 +97,7 @@ def test_gig_is_in_past(table, spotify_client, scheduler):
     )
 
     upcoming_client = UpcomingPlaylistClient(
-        table, scheduler, spotify_client, TARGET_ARN, ROLE_ARN
+        PLAYLIST_ID, scheduler, spotify_client, TARGET_ARN, ROLE_ARN
     )
     gigs_by_user = upcoming_client.process_gigs([gig])
 
@@ -125,7 +109,7 @@ def test_gig_is_in_past(table, spotify_client, scheduler):
     assert len(gigs_by_user[USER_ID]) == 0
 
 
-def test_user_has_multiple_gigs_for_same_artist(table, scheduler, spotify_client, gig):
+def test_user_has_multiple_gigs_for_same_artist(scheduler, spotify_client, gig):
     second_gig = Gig.model_construct(
         **{
             "id": "GIG#2",
@@ -137,7 +121,7 @@ def test_user_has_multiple_gigs_for_same_artist(table, scheduler, spotify_client
     )
 
     upcoming_client = UpcomingPlaylistClient(
-        table, scheduler, spotify_client, TARGET_ARN, ROLE_ARN
+        PLAYLIST_ID, scheduler, spotify_client, TARGET_ARN, ROLE_ARN
     )
     gigs_by_user = upcoming_client.process_gigs([gig, second_gig])
 
@@ -165,7 +149,7 @@ def test_user_has_multiple_gigs_for_same_artist(table, scheduler, spotify_client
     assert ARTIST_ID == gigs_by_user[USER_ID][0]
 
 
-def test_tracks_cannot_be_retrieved(table, scheduler, gig):
+def test_tracks_cannot_be_retrieved(scheduler, gig):
     spotify_client = Mock()
     exception = SpotifyException("404", "NOT FOUND", "not found")
     spotify_client.add_artist.side_effect = [exception, lambda x: True]
@@ -181,7 +165,7 @@ def test_tracks_cannot_be_retrieved(table, scheduler, gig):
     )
 
     upcoming_client = UpcomingPlaylistClient(
-        table, scheduler, spotify_client, TARGET_ARN, ROLE_ARN
+        PLAYLIST_ID, scheduler, spotify_client, TARGET_ARN, ROLE_ARN
     )
     gigs_by_user = upcoming_client.process_gigs([invalid_gig, gig])
 
@@ -210,7 +194,7 @@ def test_tracks_cannot_be_retrieved(table, scheduler, gig):
     assert ARTIST_ID == gigs_by_user[USER_ID][0]
 
 
-def test_schedule_cannot_be_made(table, spotify_client, gig):
+def test_schedule_cannot_be_made(spotify_client, gig):
     scheduler = Mock()
     exception = ClientError(
         {"Error": {"Code": "XXX", "Message": "RESOURCE QUOTA EXCEEDED"}},
@@ -229,7 +213,7 @@ def test_schedule_cannot_be_made(table, spotify_client, gig):
     )
 
     upcoming_client = UpcomingPlaylistClient(
-        table, scheduler, spotify_client, TARGET_ARN, ROLE_ARN
+        PLAYLIST_ID, scheduler, spotify_client, TARGET_ARN, ROLE_ARN
     )
     gigs_by_user = upcoming_client.process_gigs([invalid_gig, gig])
 

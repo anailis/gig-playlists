@@ -1,9 +1,10 @@
 from datetime import date, datetime, timezone
-from enum import StrEnum
 from uuid import UUID, uuid4
 
 from boto3.dynamodb.conditions import Key
 from pydantic import BaseModel, Field
+
+from models.integration import IntegrationType
 
 
 class Gig(BaseModel):
@@ -13,11 +14,6 @@ class Gig(BaseModel):
     date: date
     venue: str
     spotifyArtistId: str
-
-
-class IntegrationType(StrEnum):
-    SPOTIFY = "SPOTIFY"
-    TIDAL = "TIDAL"
 
 
 class Integration(BaseModel):
