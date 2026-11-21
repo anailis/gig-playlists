@@ -51,6 +51,22 @@ Resources:
   ##### Permissions #####
   #######################
 
+  AddGigToUpcomingPlaylistSpotifyPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt AddGigToUpcomingPlaylistSpotify.Arn
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt AddGigToUpcomingPlaylistSpotifyRule.Arn
+
+  AddGigToUpcomingPlaylistTidalPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt AddGigToUpcomingPlaylistTidal.Arn
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt AddGigToUpcomingPlaylistTidalRule.Arn
+
   DynamoDBGigsReadPolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
@@ -287,7 +303,33 @@ Resources:
               - Effect: Allow
                 Action: events:PutEvents
                 Resource: !GetAtt GigsEventBus.Arn
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt EnrichGigWithIntegrations.Arn
 
+  BusRuleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref LoggingPolicy
+      Policies:
+        - PolicyName: BusPermissions
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt AddGigToUpcomingPlaylistSpotify.Arn
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt AddGigToUpcomingPlaylistTidal.Arn
 
   #########################
   ##### Site contents #####
@@ -548,6 +590,30 @@ Resources:
     Properties:
       Name: !Sub "gigs-bus-${Environment}"
 
+  AddGigToUpcomingPlaylistSpotifyRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "add-gig-to-upcoming-playlist-spotify-rule-${Environment}"
+      EventBusName: !Ref GigsEventBus
+      EventPattern:
+        target_integration:
+          - "SPOTIFY"
+      Targets:
+        - Arn: !GetAtt AddGigToUpcomingPlaylistSpotify.Arn
+          Id: AddGigToUpcomingPlaylistSpotify
+
+  AddGigToUpcomingPlaylistTidalRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "add-gig-to-upcoming-playlist-tidal-rule-${Environment}"
+      EventBusName: !Ref GigsEventBus
+      EventPattern:
+        target_integration:
+          - "TIDAL"
+      Targets:
+        - Arn: !GetAtt AddGigToUpcomingPlaylistTidal.Arn
+          Id: AddGigToUpcomingPlaylistTidal
+
   GigsPipe:
     Type: AWS::Pipes::Pipe
     Properties:
@@ -563,6 +629,7 @@ Resources:
         EventBridgeEventBusParameters:
           Source: gigs.dynamodb
           DetailType: DynamoDBRecord
+      Enrichment: !GetAtt EnrichGigWithIntegrations.Arn
 
   ############################
   ##### Lambda functions #####
@@ -598,6 +665,8 @@ Resources:
           Variables:
             TABLE_NAME: !Sub "gigs_${Environment}"
         Role: !GetAtt EnrichmentRole.Arn
+        Layers:
+          - !Ref SharedLibs
 
   GigsDbCRUD:
     Type: AWS::Serverless::Function

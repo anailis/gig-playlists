@@ -1,5 +1,6 @@
 from datetime import date
 from unittest.mock import Mock
+from uuid import UUID
 
 import pytest
 from boto3.dynamodb.conditions import Key
@@ -273,3 +274,32 @@ class TestGetIntegrationForUser:
         mock_get_user_by_id.assert_called_once_with(
             "USER#user456", prefix_user_id=False
         )
+
+
+class TestGetIntegrationsForUser:
+    def test_integrations_returned_for_user(self, mocker):
+        table = Mock()
+        service = GigsDbService(table=table)
+        mock_get_user_by_id = mocker.patch(
+            f"{GigsDbService.__module__}.GigsDbService.get_user_by_id",
+            return_value={
+                "integrations": [
+                    {"id": "INTEGRATION#id1", "type": "SPOTIFY"},
+                    {"id": "INTEGRATION#id2", "type": "TIDAL"}
+                ]
+            }
+        )
+        table.query.side_effect = [
+            {"Count": 1, "Items": ["integration1"]},
+            {"Count": 1, "Items": ["integration2"]}
+        ]
+
+        result = service.get_integrations_for_user(user_id="user456")
+        assert result == ["integration1", "integration2"]
+        table.query.assert_any_call(
+            KeyConditionExpression=Key("id").eq("INTEGRATION#id1")
+        )
+        table.query.assert_any_call(
+            KeyConditionExpression=Key("id").eq("INTEGRATION#id2")
+        )
+        mock_get_user_by_id.assert_called_once_with("user456", prefix_user_id=False)
