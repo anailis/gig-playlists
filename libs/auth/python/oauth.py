@@ -25,3 +25,21 @@ def get_refresh_token(event_body: dict):
         raise HTTPError(f"HTTP error occurred: {e.response.status_code} - {e.response.text}")
 
     return response.json()["refresh_token"]
+
+
+def exchange_refresh_token(refresh_token_uri: str, client_id: str, refresh_token: str):
+    try:
+        response = requests.post(
+            url=refresh_token_uri,
+            data={
+                "grant_type": "refresh_token",
+                "client_id": client_id,
+                "refresh_token": refresh_token,
+            },
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        response.raise_for_status()
+    except HTTPError as e:
+        raise HTTPError(f"HTTP error occurred: {e.response.status_code} - {e.response.text}")
+
+    return response.json()["access_token"]

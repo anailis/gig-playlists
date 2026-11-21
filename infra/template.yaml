@@ -31,6 +31,9 @@ Parameters:
   ApiTokenArn:
     Description: "ARN of a dummy API token stored in SSM, to be removed later"
     Type: String
+  TidalClientId:
+    Description: "Tidal client ID"
+    Type: String
 
 Conditions:
   IsProd: !Equals [ !Ref Environment, prod ]
@@ -737,10 +740,10 @@ Resources:
           KEY_ID: !GetAtt RefreshTokenKMSKey.KeyId
           REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylistSpotify.Arn
           SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
-          TABLE_NAME: !Sub "gigs_${Environment}"
       Role: !GetAtt PlaylistLambdaUpdatesSchedulerRole.Arn
       Layers:
         - !Ref SharedLibs
+        - !Ref AuthLibs
 
   RemoveGigFromUpcomingPlaylistSpotify:
     Type: AWS::Serverless::Function
@@ -772,10 +775,11 @@ Resources:
           KEY_ID: !GetAtt RefreshTokenKMSKey.KeyId
           REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylistTidal.Arn
           SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
-          TABLE_NAME: !Sub "gigs_${Environment}"
+          TIDAL_CLIENT_ID: !Ref TidalClientId
       Role: !GetAtt PlaylistLambdaRole.Arn
       Layers:
         - !Ref SharedLibs
+        - !Ref AuthLibs
 
   RemoveGigFromUpcomingPlaylistTidal:
     Type: AWS::Serverless::Function

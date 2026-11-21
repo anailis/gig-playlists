@@ -38,7 +38,7 @@ auth = SpotifyOAuth(
 def lambda_handler(event, context: LambdaContext) -> str:
     """
     Receives an event from an EventBridge bus
-    detail contains a gig and an integration
+    detail.detail contains a gig and an integration
     """
     nested_event = event["detail"]["detail"]
     gig = Gig(**nested_event["gig"])
