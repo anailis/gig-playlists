@@ -788,21 +788,6 @@ Resources:
       Layers:
         - !Ref SharedLibs
 
-  UpcomingPlaylistRecon:
-    Type: AWS::Serverless::Function
-    Properties:
-      FunctionName: !Sub "upcoming-playlist-recon-${Environment}"
-      CodeUri: ../functions/upcoming_playlist_recon/
-      Description: Reconciles a user's upcoming playlist with the gigs database table
-      Environment:
-        Variables:
-          REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylistSpotify.Arn
-          SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
-          TABLE_NAME: !Sub "gigs_${Environment}"
-      Role: !GetAtt PlaylistLambdaUpdatesSchedulerRole.Arn
-      Layers:
-        - !Ref SharedLibs
-
   FrontendAuth:
     Type: AWS::CloudFront::Function
     Properties:
