@@ -307,30 +307,6 @@ Resources:
                 Action: lambda:InvokeFunction
                 Resource: !GetAtt EnrichGigWithIntegrations.Arn
 
-  BusRuleRole:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: events.amazonaws.com
-            Action: sts:AssumeRole
-      ManagedPolicyArns:
-        - !Ref LoggingPolicy
-      Policies:
-        - PolicyName: BusPermissions
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: lambda:InvokeFunction
-                Resource: !GetAtt AddGigToUpcomingPlaylistSpotify.Arn
-              - Effect: Allow
-                Action: lambda:InvokeFunction
-                Resource: !GetAtt AddGigToUpcomingPlaylistTidal.Arn
-
   #########################
   ##### Site contents #####
   #########################
@@ -596,8 +572,9 @@ Resources:
       Name: !Sub "add-gig-to-upcoming-playlist-spotify-rule-${Environment}"
       EventBusName: !Ref GigsEventBus
       EventPattern:
-        target_integration:
-          - "SPOTIFY"
+        detail:
+          target_integration:
+            - "SPOTIFY"
       Targets:
         - Arn: !GetAtt AddGigToUpcomingPlaylistSpotify.Arn
           Id: AddGigToUpcomingPlaylistSpotify
@@ -608,8 +585,9 @@ Resources:
       Name: !Sub "add-gig-to-upcoming-playlist-tidal-rule-${Environment}"
       EventBusName: !Ref GigsEventBus
       EventPattern:
-        target_integration:
-          - "TIDAL"
+        detail:
+          target_integration:
+            - "TIDAL"
       Targets:
         - Arn: !GetAtt AddGigToUpcomingPlaylistTidal.Arn
           Id: AddGigToUpcomingPlaylistTidal
@@ -758,16 +736,6 @@ Resources:
           SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
           TABLE_NAME: !Sub "gigs_${Environment}"
       Role: !GetAtt PlaylistLambdaUpdatesSchedulerRole.Arn
-      Events:
-        Gigs:
-          Type: DynamoDB
-          Properties:
-            Stream: !GetAtt GigsTable.StreamArn
-            StartingPosition: LATEST
-            BatchSize: 10
-            FilterCriteria:
-              Filters:
-                - Pattern: '{ "eventName": ["INSERT", "MODIFY"], "dynamodb": { "Keys": { "id": { "S": [{ "prefix": "GIG" }] } } } }'
       Layers:
         - !Ref SharedLibs
 
