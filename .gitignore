@@ -1,6 +1,9 @@
 **/.cache
+**/*.pyc
+**/*.csv
 .aws-sam/
 .idea/
 venv/
 node_modules/
 /frontend/src/environments/environment.ts
+/infra/template.inlined.yaml
