@@ -25,4 +25,29 @@ class TidalClient:
             if name.casefold() == search_term.casefold():
                 return artist_id
         return ranked_ids[0] if ranked_ids else None
+
+    def get_ten_tracks_for_artist(self, artist_id: str) -> None:
+        response = requests.get(
+            f"{self.tidal_base_url}/artists/{artist_id}/relationships/tracks",
+            params={"include": ["tracks"], "collapseBy": "FINGERPRINT"},
+            headers={"Authorization": f"Bearer {self.api_key}"},
+        )
+        response.raise_for_status()
+        body = response.json()
+
+        # order of results is arbitary 
+        # in future efforts could be made to sort by popularity
+        track_ids = [r["id"] for r in body.get("data", [])][0:10]
+
+        return track_ids
+
+    def add_tracks_to_playlist(self, playlist_id: str, track_ids: list[str]) -> None:
+        tracks = [{"id": track_id, "type": "tracks"} for track_id in track_ids]
+        response = requests.post(
+            f"{self.tidal_base_url}/playlists/{playlist_id}/relationships/items",
+            headers={"Authorization": f"Bearer {self.api_key}"},
+            body={"data": tracks, "meta": {"onDuplicates": "SKIP"}},
+        )
+        response.raise_for_status()
+        return response.json()
         

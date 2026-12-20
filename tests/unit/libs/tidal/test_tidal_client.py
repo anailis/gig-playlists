@@ -49,3 +49,29 @@ def test_get_artist_id_extracts_correct_artist_id_from_tidal_response(tidal_arti
         params={"filter[query]": "The Best Band", "include": ["artists"]},
         headers={"Authorization": "Bearer test-api-key"},
     )
+
+@pytest.fixture
+def tidal_artist_tracks_response():
+    # 12 tracks, so the test can check only the first 10 are added
+    return {
+        "data": [{"id": f"track-{i}", "type": "tracks"} for i in range(1, 13)],
+        "links": {"self": "/artists/6789/relationships/tracks"},
+    }
+
+
+def test_get_ten_tracks_for_artist_makes_correct_api_call_and_returns_10_items(tidal_artist_tracks_response):
+    client = TidalClient(api_key="test-api-key")
+
+    with (
+        patch("tidal.tidal_client.requests.get") as mock_get,
+    ):
+        mock_get.return_value.json.return_value = tidal_artist_tracks_response
+
+        track_ids = client.get_ten_tracks_for_artist(artist_id="6789")
+
+    assert track_ids == [f"track-{i}" for i in range(1, 11)]
+    mock_get.assert_called_once_with(
+        "https://openapi.tidal.com/v2/artists/6789/relationships/tracks",
+        params={"include": ["tracks"], "collapseBy": "FINGERPRINT"},
+        headers={"Authorization": "Bearer test-api-key"},
+    )

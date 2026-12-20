@@ -7,3 +7,4 @@ venv/
 node_modules/
 /frontend/src/environments/environment.ts
 /infra/template.inlined.yaml
+/libs/auth/python/shuffle_d_e_sco/
