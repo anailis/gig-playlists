@@ -1,13 +1,9 @@
 import base64
-from enum import StrEnum
 from urllib.error import HTTPError
 
 import requests
 
-
-class IntegrationType(StrEnum):
-    SPOTIFY = "SPOTIFY"
-    TIDAL = "TIDAL"
+from models.integration import IntegrationType
 
 
 def add_integration(

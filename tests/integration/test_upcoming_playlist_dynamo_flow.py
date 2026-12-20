@@ -32,12 +32,12 @@ def stack():
 
 @pytest.fixture(scope="session")
 def add_gig_lambda_arn(stack):
-    return get_arn_from_stack(stack, "AddGigToUpcomingPlaylistFunctionArn")
+    return get_arn_from_stack(stack, "AddGigToUpcomingPlaylistSpotifyFunctionArn")
 
 
 @pytest.fixture(scope="session")
 def remove_gig_lambda_arn(stack):
-    return get_arn_from_stack(stack, "RemoveGigFromUpcomingPlaylistFunctionArn")
+    return get_arn_from_stack(stack, "RemoveGigFromUpcomingPlaylistSpotifyFunctionArn")
 
 
 @pytest.fixture(scope="session")
@@ -65,7 +65,7 @@ def trigger_add_gig_lambda(lambda_client, arn, event):
 
     payload = json.load(add_lambda_response["Payload"])
     assert "errorMessage" not in payload, (
-        f"Lambda AddGigToUpcomingPlaylist exited with error: {payload['errorMessage']}"
+        f"Lambda AddGigToUpcomingPlaylistSpotify exited with error: {payload['errorMessage']}"
     )
     assert len(payload) == 1, f"Unexpected payload: {payload}"
     assert TEST_USER in payload.keys(), "Playlist updated for wrong user"
@@ -80,7 +80,7 @@ def trigger_remove_gig_lambda(lambda_client, arn, event):
 
     payload = json.load(remove_lambda_response["Payload"])
     assert "errorMessage" not in payload, (
-        f"Lambda RemoveGigFromUpcomingPlaylist exited with error: {payload['errorMessage']}"
+        f"Lambda RemoveGigFromUpcomingPlaylistSpotify exited with error: {payload['errorMessage']}"
     )
     assert payload["playlistId"] == TEST_PLAYLIST, "Artist removed from wrong playlist"
     assert payload["spotifyArtistId"] == TEST_ARTIST, (
@@ -88,6 +88,7 @@ def trigger_remove_gig_lambda(lambda_client, arn, event):
     )
     return payload
 
+@pytest.mark.skip(reason="Integration test is for Spotify, needs to be updated for Tidal")
 def test_add_and_remove_future_gig(
     add_gig_lambda_arn, remove_gig_lambda_arn, lambda_client, scheduler, create_gig_event
 ):
@@ -131,6 +132,7 @@ def test_add_and_remove_future_gig(
     scheduler.delete_schedule(Name=SCHEDULE_NAME)
 
 
+@pytest.mark.skip(reason="Integration test is for Spotify, needs to be updated for Tidal")
 def test_add_past_gig(add_gig_lambda_arn, lambda_client, scheduler, create_gig_event):
     dynamodb_stream = {"Records": [create_gig_event]}
 

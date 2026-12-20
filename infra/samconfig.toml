@@ -16,7 +16,8 @@ parameter_overrides = [
     "GigsApiCertificateArn=arn:aws:acm:eu-west-2:891376983144:certificate/69fa8074-1e4a-4f05-83a0-2a00082cb731",
     "GigsApiAllowedOrigins=*",
     "CognitoCallbackUrls=https://dev.giglist.rocks,http://localhost:4200",
-    "CognitionDomainAliasTarget=dqyecorio6lnw.cloudfront.net"
+    "CognitionDomainAliasTarget=dqyecorio6lnw.cloudfront.net",
+    "TidalClientId=n8Vc7GScKkHP4Yua"
 ]
 
 [prod]
@@ -31,5 +32,6 @@ parameter_overrides = [
     "GigsApiCertificateArn=CREATEME",
     "GigsApiAllowedOrigins=https://app.giglist.rocks",
     "CognitoCallbackUrls=https://app.giglist.rocks",
-    "CognitionDomainAliasTarget=CREATEME.cloudfront.net"
+    "CognitionDomainAliasTarget=CREATEME.cloudfront.net",
+    "TidalClientId=n8Vc7GScKkHP4Yua"
 ]

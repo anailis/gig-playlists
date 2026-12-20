@@ -31,6 +31,9 @@ Parameters:
   ApiTokenArn:
     Description: "ARN of a dummy API token stored in SSM, to be removed later"
     Type: String
+  TidalClientId:
+    Description: "Tidal client ID"
+    Type: String
 
 Conditions:
   IsProd: !Equals [ !Ref Environment, prod ]
@@ -51,10 +54,220 @@ Resources:
   ##### Permissions #####
   #######################
 
+  AddGigToUpcomingPlaylistSpotifyPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt AddGigToUpcomingPlaylistSpotify.Arn
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt AddGigToUpcomingPlaylistSpotifyRule.Arn
+
+  AddGigToUpcomingPlaylistTidalPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt AddGigToUpcomingPlaylistTidal.Arn
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt AddGigToUpcomingPlaylistTidalRule.Arn
+
+  DynamoDBGigsReadPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:Scan
+            - dynamodb:Query
+          Resource: !GetAtt GigsTable.Arn
+
+  DynamoDBGigsStreamReadPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          Effect: Allow
+          Action:
+            - dynamodb:GetShardIterator
+            - dynamodb:GetRecords
+            - dynamodb:DescribeStream
+            - dynamodb:ListStreams
+          Resource: !GetAtt GigsTable.StreamArn
+
+  DynamoDBGigsWritePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          Effect: Allow
+          Action:
+            - dynamodb:DeleteItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+          Resource: !GetAtt GigsTable.Arn
+
+  KMSDecryptPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          Effect: Allow
+          Action:
+            - kms:Decrypt
+          Resource: !GetAtt RefreshTokenKMSKey.Arn
+
+  KMSEncryptPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          Effect: Allow
+          Action:
+            - kms:Encrypt
+          Resource: !GetAtt RefreshTokenKMSKey.Arn
+
+  CreateSchedulePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - scheduler:CreateSchedule
+            Resource: !Sub "arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/*"
+          - Effect: Allow
+            Action:
+              - iam:PassRole
+            Resource: !GetAtt SchedulerRole.Arn
+
+  SSMReadSpotifyParametersPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          Effect: Allow
+          Action:
+            - ssm:GetParameters
+            - ssm:GetParameter
+            - ssm:DescribeParameters
+          Resource:
+            - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/spotify/*"
+
+  LoggingPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - logs:CreateLogGroup
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+            Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:*"
+
+  EnrichmentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref LoggingPolicy
+        - !Ref DynamoDBGigsReadPolicy
+
+  GigsCrudRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: GigsIndexQuery
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: dynamodb:Query
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${GigsTable}/index/userId-id-index"
+      ManagedPolicyArns:
+        - !Ref LoggingPolicy
+        - !Ref DynamoDBGigsReadPolicy
+        - !Ref DynamoDBGigsWritePolicy
+
+  PlaylistLambdaUpdatesSchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref LoggingPolicy
+        - !Ref DynamoDBGigsReadPolicy
+        - !Ref KMSDecryptPolicy
+        - !Ref CreateSchedulePolicy
+        - !Ref SSMReadSpotifyParametersPolicy
+        - !Ref DynamoDBGigsStreamReadPolicy
+
+  PlaylistLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref LoggingPolicy
+        - !Ref DynamoDBGigsReadPolicy
+        - !Ref KMSDecryptPolicy
+        - !Ref SSMReadSpotifyParametersPolicy
+
+  ExchangeTokenLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref LoggingPolicy
+        - !Ref KMSEncryptPolicy
+
   SchedulerRole:
     Type: AWS::IAM::Role
     Properties:
-      Description: Role for scheduling playlist delete lambda
+      Description: Role passed to schedule to enable schedule to trigger Lambda that deletes from playlist
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -70,8 +283,32 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: lambda:InvokeFunction
-                Resource: !GetAtt RemoveGigFromUpcomingPlaylist.Arn
+                Resource: !GetAtt RemoveGigFromUpcomingPlaylistSpotify.Arn
 
+  PipeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: pipes.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref LoggingPolicy
+        - !Ref DynamoDBGigsStreamReadPolicy
+      Policies:
+        - PolicyName: PipePermissions
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: events:PutEvents
+                Resource: !GetAtt GigsEventBus.Arn
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt EnrichGigWithIntegrations.Arn
 
   #########################
   ##### Site contents #####
@@ -293,7 +530,6 @@ Resources:
           - OPTIONS
           - DELETE
       # TODO: custom domain on this API
-      # TODO: try to use AWS managed policies to simplify permissions on Lambda functions
 
 
   ###########################
@@ -324,6 +560,61 @@ Resources:
         DNSName: !Ref CognitionDomainAliasTarget
         HostedZoneId: Z2FDTNDATAQYW2 # Same for all CloudFront apps
 
+  ############################
+  ########## Events ##########
+  ############################
+
+  GigsEventBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub "gigs-bus-${Environment}"
+
+  AddGigToUpcomingPlaylistSpotifyRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "add-gig-to-upcoming-playlist-spotify-rule-${Environment}"
+      EventBusName: !Ref GigsEventBus
+      EventPattern:
+        detail:
+          target_integration:
+            - "SPOTIFY"
+      Targets:
+        - Arn: !GetAtt AddGigToUpcomingPlaylistSpotify.Arn
+          Id: AddGigToUpcomingPlaylistSpotify
+
+  AddGigToUpcomingPlaylistTidalRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "add-gig-to-upcoming-playlist-tidal-rule-${Environment}"
+      EventBusName: !Ref GigsEventBus
+      EventPattern:
+        detail:
+          target_integration:
+            - "TIDAL"
+      Targets:
+        - Arn: !GetAtt AddGigToUpcomingPlaylistTidal.Arn
+          Id: AddGigToUpcomingPlaylistTidal
+
+  GigsPipe:
+    Type: AWS::Pipes::Pipe
+    Properties:
+      Name: !Sub "gigs-pipe-${Environment}"
+      RoleArn: !GetAtt PipeRole.Arn
+      Source: !GetAtt GigsTable.StreamArn
+      SourceParameters:
+        DynamoDBStreamParameters:
+          StartingPosition: LATEST
+          BatchSize: 10
+          MaximumRetryAttempts: 1
+        FilterCriteria:
+          Filters:
+             - Pattern: '{ "eventName": ["INSERT", "MODIFY"], "dynamodb": { "Keys": { "id": { "S": [{ "prefix": "GIG" }] } } } }'
+      Target: !GetAtt GigsEventBus.Arn
+      TargetParameters:
+        EventBridgeEventBusParameters:
+          Source: gigs.dynamodb
+          DetailType: DynamoDBRecord
+      Enrichment: !GetAtt EnrichGigWithIntegrations.Arn
 
   ############################
   ##### Lambda functions #####
@@ -349,6 +640,19 @@ Resources:
         - python3.12
       RetentionPolicy: Retain
 
+  EnrichGigWithIntegrations:
+    Type: AWS::Serverless::Function
+    Properties:
+        FunctionName: !Sub "enrich-gig-with-integrations-${Environment}"
+        CodeUri: ../functions/enrich_gig_with_integrations/
+        Description: Enriches gig with integration data (e.g. Spotify, Tidal)
+        Environment:
+          Variables:
+            TABLE_NAME: !Sub "gigs_${Environment}"
+        Role: !GetAtt EnrichmentRole.Arn
+        Layers:
+          - !Ref SharedLibs
+
   GigsDbCRUD:
     Type: AWS::Serverless::Function
     Properties:
@@ -358,31 +662,7 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Sub "gigs_${Environment}"
-      Policies:
-        - Statement:
-            - Sid: DynamoDBGigsReadWritePolicy
-              Effect: Allow
-              Action:
-                - dynamodb:DeleteItem
-                - dynamodb:GetItem
-                - dynamodb:PutItem
-                - dynamodb:Scan
-                - dynamodb:UpdateItem
-                - dynamodb:Query
-                - dynamodb:GetRecords
-              Resource: !GetAtt GigsTable.Arn
-            - Sid: DynamoDBIndexQueryPolicy
-              Effect: Allow
-              Action:
-                - dynamodb:Query
-              Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${GigsTable}/index/userId-id-index"
-            - Sid: LoggingPolicy
-              Effect: Allow
-              Action:
-                - logs:CreateLogGroup
-                - logs:CreateLogStream
-                - logs:PutLogEvents
-              Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:*"
+      Role: !GetAtt GigsCrudRole.Arn
       Events:
         CreateGig:
           Type: HttpApi
@@ -441,36 +721,16 @@ Resources:
             ApiId: !Ref TokenApi
             Path: /refresh-tokens
             Method: POST
-      Policies:
-        - Statement:
-            - Sid: DynamoDBReadWritePolicy
-              Effect: Allow
-              Action:
-                - dynamodb:PutItem
-              Resource:
-                - !GetAtt GigsTable.Arn
-            - Sid: KMSEncryptPolicy
-              Effect: Allow
-              Action:
-                - kms:Encrypt
-              Resource:
-                - !GetAtt RefreshTokenKMSKey.Arn
-            - Sid: CloudWatchCreateLogsPolicy
-              Effect: Allow
-              Action:
-                - logs:CreateLogGroup
-                - logs:CreateLogStream
-                - logs:PutLogEvents
-              Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:*"
+      Role: !GetAtt ExchangeTokenLambdaRole.Arn
       Layers:
         - !Ref AuthLibs
 
-  AddGigToUpcomingPlaylist:
+  AddGigToUpcomingPlaylistSpotify:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub "add-gig-to-upcoming-playlist-${Environment}"
-      CodeUri: ../functions/add_gig_to_upcoming_playlist/
-      Description: Updates upcoming playlist in response to gigs DynamoDB table updates
+      FunctionName: !Sub "add-gig-to-upcoming-playlist-spotify-${Environment}"
+      CodeUri: ../functions/add_gig_to_upcoming_playlist_spotify/
+      Description: Updates Spotify upcoming playlist in response to gigs DynamoDB table updates
       Environment:
         Variables:
           SPOTIFY_REDIRECT_URI:
@@ -479,72 +739,19 @@ Resources:
               - "https://app.giglist.rocks/spotify-integration-callback"
               - !Sub "https://${Environment}.giglist.rocks/spotify-integration-callback"
           KEY_ID: !GetAtt RefreshTokenKMSKey.KeyId
-          REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylist.Arn
+          REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylistSpotify.Arn
           SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
-          TABLE_NAME: !Sub "gigs_${Environment}"
-      Policies:
-        - Statement:
-            - Sid: DynamoDBReadPolicy
-              Effect: Allow
-              Action:
-                - dynamodb:ListStreams
-                - dynamodb:DescribeStream
-                - dynamodb:GetShardIterator
-                - dynamodb:Query
-              Resource: !GetAtt GigsTable.Arn
-            - Sid: CloudWatchCreateLogsPolicy
-              Effect: Allow
-              Action:
-                - logs:CreateLogGroup
-                - logs:CreateLogStream
-                - logs:PutLogEvents
-              Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:*"
-            - Sid: SSMWriteParameterPolicy
-              Effect: Allow
-              Action:
-                - ssm:GetParameters
-                - ssm:GetParameter
-                - ssm:DescribeParameters
-                - ssm:PutParameter
-              Resource:
-                - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/spotify/*"
-            - Sid: KMSDecryptPolicy
-              Effect: Allow
-              Action:
-                - kms:Decrypt
-              Resource:
-                - !GetAtt RefreshTokenKMSKey.Arn
-            - Sid: EventBridgeSchedulerCreatePolicy
-              Effect: Allow
-              Action:
-                - scheduler:CreateSchedule
-              Resource:
-                - !Sub "arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/*"
-            - Sid: EventBridgeSchedulerPassRole
-              Effect: Allow
-              Action:
-                - iam:PassRole
-              Resource:
-                - !GetAtt SchedulerRole.Arn
-      Events:
-        Gigs:
-          Type: DynamoDB
-          Properties:
-            Stream: !GetAtt GigsTable.StreamArn
-            StartingPosition: LATEST
-            BatchSize: 10
-            FilterCriteria:
-              Filters:
-                - Pattern: '{ "eventName": ["INSERT", "MODIFY"], "dynamodb": { "Keys": { "id": { "S": [{ "prefix": "GIG" }] } } } }'
+      Role: !GetAtt PlaylistLambdaUpdatesSchedulerRole.Arn
       Layers:
         - !Ref SharedLibs
+        - !Ref AuthLibs
 
-  RemoveGigFromUpcomingPlaylist:
+  RemoveGigFromUpcomingPlaylistSpotify:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub "remove-gig-from-upcoming-playlist-${Environment}"
-      CodeUri: ../functions/remove_gig_from_upcoming_playlist/
-      Description: Removes tracks from upcoming playlist in response to scheduled events
+      FunctionName: !Sub "remove-gig-from-upcoming-playlist-spotify-${Environment}"
+      CodeUri: ../functions/remove_gig_from_upcoming_playlist_spotify/
+      Description: Removes tracks from Spotify upcoming playlist in response to scheduled events
       Environment:
         Variables:
           SPOTIFY_REDIRECT_URI:
@@ -554,88 +761,38 @@ Resources:
               - !Sub "https://${Environment}.giglist.rocks/spotify-integration-callback"
           KEY_ID: !GetAtt RefreshTokenKMSKey.KeyId
           TABLE_NAME: !Sub "gigs_${Environment}"
-      Policies:
-        - Statement:
-            - Sid: KMSDecryptPolicy
-              Effect: Allow
-              Action:
-                - kms:Decrypt
-              Resource:
-                - !GetAtt RefreshTokenKMSKey.Arn
-            - Sid: DynamoDBReadPolicy
-              Effect: Allow
-              Action:
-                - dynamodb:Query
-                - dynamodb:GetItem
-              Resource: !GetAtt GigsTable.Arn
-            # TODO: can policies be shared between Spotify Lambda functions?
-            - Sid: CloudWatchCreateLogsPolicy
-              Effect: Allow
-              Action:
-                - logs:CreateLogGroup
-                - logs:CreateLogStream
-                - logs:PutLogEvents
-              Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:*"
-            - Sid: SSMWriteParameterPolicy
-              Effect: Allow
-              Action:
-                - ssm:GetParameters
-                - ssm:GetParameter
-                - ssm:DescribeParameters
-                - ssm:PutParameter
-              Resource:
-                - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/spotify/*"
+      Role: !GetAtt PlaylistLambdaRole.Arn
       Layers:
         - !Ref SharedLibs
 
-  UpcomingPlaylistRecon:
+  AddGigToUpcomingPlaylistTidal:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub "upcoming-playlist-recon-${Environment}"
-      CodeUri: ../functions/upcoming_playlist_recon/
-      Description: Reconciles a user's upcoming playlist with the gigs database table
+      FunctionName: !Sub "add-gig-to-upcoming-playlist-tidal-${Environment}"
+      CodeUri: ../functions/add_gig_to_upcoming_playlist_tidal/
+      Description: Updates Tidal upcoming playlist in response to gigs DynamoDB table updates
       Environment:
         Variables:
-          REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylist.Arn
+          KEY_ID: !GetAtt RefreshTokenKMSKey.KeyId
+          REMOVE_LAMBDA_ARN: !GetAtt RemoveGigFromUpcomingPlaylistTidal.Arn
           SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
+          TIDAL_CLIENT_ID: !Ref TidalClientId
+      Role: !GetAtt PlaylistLambdaRole.Arn
+      Layers:
+        - !Ref SharedLibs
+        - !Ref AuthLibs
+
+  RemoveGigFromUpcomingPlaylistTidal:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "remove-gig-from-upcoming-playlist-tidal-${Environment}"
+      CodeUri: ../functions/remove_gig_from_upcoming_playlist_tidal/
+      Description: Removes tracks from Tidal upcoming playlist in response to scheduled events
+      Environment:
+        Variables:
+          KEY_ID: !GetAtt RefreshTokenKMSKey.KeyId
           TABLE_NAME: !Sub "gigs_${Environment}"
-      Policies:
-        - Statement:
-            - Sid: DynamoDBReadPolicy
-              Effect: Allow
-              Action:
-                - dynamodb:Query
-              Resource:
-                - !GetAtt GigsTable.Arn
-                - arn:aws:dynamodb:eu-west-2:891376983144:table/gigs/index/userId-date-index
-            - Sid: CloudWatchCreateLogsPolicy
-              Effect: Allow
-              Action:
-                - logs:CreateLogGroup
-                - logs:CreateLogStream
-                - logs:PutLogEvents
-              Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:*"
-            - Sid: SSMWriteParameterPolicy
-              Effect: Allow
-              Action:
-                - ssm:GetParameters
-                - ssm:GetParameter
-                - ssm:DescribeParameters
-                - ssm:PutParameter
-              Resource:
-                - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/spotify/*"
-            - Sid: EventBridgeSchedulerCreatePolicy
-              Effect: Allow
-              Action:
-                - scheduler:CreateSchedule
-              Resource:
-                - !Sub "arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/*"
-            - Sid: EventBridgeSchedulerPassRole
-              Effect: Allow
-              Action:
-                - iam:PassRole
-              Resource:
-                - !GetAtt SchedulerRole.Arn
+      Role: !GetAtt PlaylistLambdaUpdatesSchedulerRole.Arn
       Layers:
         - !Ref SharedLibs
 
@@ -721,9 +878,9 @@ Resources:
 
 
 Outputs:
-  AddGigToUpcomingPlaylistFunctionArn:
-    Value: !GetAtt AddGigToUpcomingPlaylist.Arn
-  RemoveGigFromUpcomingPlaylistFunctionArn:
-    Value: !GetAtt RemoveGigFromUpcomingPlaylist.Arn
+  AddGigToUpcomingPlaylistSpotifyFunctionArn:
+    Value: !GetAtt AddGigToUpcomingPlaylistSpotify.Arn
+  RemoveGigFromUpcomingPlaylistSpotifyFunctionArn:
+    Value: !GetAtt RemoveGigFromUpcomingPlaylistSpotify.Arn
   StaticSiteDomain:
     Value: !GetAtt CloudFrontDistribution.DomainName

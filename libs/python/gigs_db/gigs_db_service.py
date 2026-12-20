@@ -1,9 +1,10 @@
 from datetime import date, datetime, timezone
-from enum import StrEnum
 from uuid import UUID, uuid4
 
 from boto3.dynamodb.conditions import Key
 from pydantic import BaseModel, Field
+
+from models.integration import IntegrationType
 
 
 class Gig(BaseModel):
@@ -13,11 +14,6 @@ class Gig(BaseModel):
     date: date
     venue: str
     spotifyArtistId: str
-
-
-class IntegrationType(StrEnum):
-    SPOTIFY = "SPOTIFY"
-    TIDAL = "TIDAL"
 
 
 class Integration(BaseModel):
@@ -80,12 +76,12 @@ class GigsDbService:
         return {"message": f"Deleted gig with ID {gig_id}"}
 
     def get_integrations_for_user(self, user_id: str):
-        user = self.get_user_by_id(user_id)
+        user = self.get_user_by_id(user_id, prefix_user_id=False)
         integration_ids = [integration["id"] for integration in user.get("integrations", [])]
 
         results = []
         for integration_id in integration_ids:
-            results.append(self.table.query(KeyConditionExpression=Key("id").eq(integration_id)))
+            results.extend(self.table.query(KeyConditionExpression=Key("id").eq(integration_id))["Items"])
         return results
 
     def post_integration(self, integration: Integration):

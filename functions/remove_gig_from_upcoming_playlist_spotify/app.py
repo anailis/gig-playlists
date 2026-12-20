@@ -7,7 +7,8 @@ import spotipy
 from spotipy import SpotifyOAuth
 from aws_lambda_powertools.utilities.typing import LambdaContext
 
-from gigs_db.gigs_db_service import GigsDbService, IntegrationType
+from gigs_db.gigs_db_service import GigsDbService
+from models.integration import IntegrationType
 from spotify.spotify_playlist_client import SpotifyPlaylistClient
 
 ssm_client = boto3.client("ssm")
