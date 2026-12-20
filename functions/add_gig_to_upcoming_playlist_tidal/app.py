@@ -7,6 +7,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from models.gig import Gig
 from models.integration import Integration
+from tidal.tidal_client import TidalClient
 from oauth import exchange_refresh_token
 
 logger = logging.getLogger()
@@ -35,7 +36,9 @@ def lambda_handler(event, context: LambdaContext) -> dict:
         client_id=os.environ["TIDAL_CLIENT_ID"],
     )
 
-    # TODO: search for artist ID based on name
+    tidal_client = TidalClient(api_key=access_token)
+    artist_id = tidal_client.get_artist_id(gig.artist.name)
+    track_ids = tidal_client.get_ten_tracks_for_artist(artist_id)
+    tidal_client.add_tracks_to_playlist(playlist_id=integration.upcomingGigPlaylistId, track_ids=track_ids)
 
-    logger.warning("Stub! Not implemented!")
     return {}
