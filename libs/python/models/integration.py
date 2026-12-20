@@ -16,8 +16,3 @@ class Integration(BaseModel):
     refreshToken: str
     scope: str
     upcomingGigPlaylistId: str
-
-    @classmethod
-    @field_validator("id", "type", "userId", "refreshToken", "scope", "upcomingGigPlaylistId")
-    def decode(cls, values):
-        return TypeDeserializer().deserialize(values)

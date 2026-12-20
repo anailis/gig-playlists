@@ -1,3 +1,5 @@
+from typing import Any
+
 import requests
 
 
@@ -26,7 +28,7 @@ class TidalClient:
                 return artist_id
         return ranked_ids[0] if ranked_ids else None
 
-    def get_ten_tracks_for_artist(self, artist_id: str) -> None:
+    def get_ten_tracks_for_artist(self, artist_id: str) -> list[str]:
         response = requests.get(
             f"{self.tidal_base_url}/artists/{artist_id}/relationships/tracks",
             params={"include": ["tracks"], "collapseBy": "FINGERPRINT"},
@@ -41,7 +43,7 @@ class TidalClient:
 
         return track_ids
 
-    def add_tracks_to_playlist(self, playlist_id: str, track_ids: list[str]) -> None:
+    def add_tracks_to_playlist(self, playlist_id: str, track_ids: list[str]) -> Any:
         tracks = [{"id": track_id, "type": "tracks"} for track_id in track_ids]
         response = requests.post(
             f"{self.tidal_base_url}/playlists/{playlist_id}/relationships/items",

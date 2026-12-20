@@ -11,8 +11,3 @@ class Gig(BaseModel):
     userId: str
     date: date
     spotifyArtistId: str
-
-    @classmethod
-    @field_validator("id", "artist", "userId", "date", "spotifyArtistId")
-    def decode(cls, values):
-        return TypeDeserializer().deserialize(values)
