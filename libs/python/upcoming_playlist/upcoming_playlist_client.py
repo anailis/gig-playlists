@@ -1,7 +1,6 @@
 import json
 from datetime import date, datetime, timedelta
 
-from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from aws_lambda_powertools.logging import Logger
 from spotipy import SpotifyException
@@ -9,7 +8,6 @@ from spotipy import SpotifyException
 from spotify.spotify_playlist_client import SpotifyPlaylistClient
 
 from models.gig import Gig
-from models.user import User
 
 logger = Logger()
 

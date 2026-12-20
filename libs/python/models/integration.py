@@ -1,7 +1,6 @@
 from enum import StrEnum
 
-from aws_lambda_powertools.shared.dynamodb_deserializer import TypeDeserializer
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel
 
 
 class IntegrationType(StrEnum):

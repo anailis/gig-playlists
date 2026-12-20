@@ -1,8 +1,6 @@
 from datetime import date
 
 from aws_lambda_powertools.utilities.parser import BaseModel
-from boto3.dynamodb.types import TypeDeserializer
-from pydantic import field_validator
 
 
 class Gig(BaseModel):
