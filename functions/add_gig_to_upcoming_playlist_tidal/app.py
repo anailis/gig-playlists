@@ -36,8 +36,10 @@ def lambda_handler(event, context: LambdaContext) -> dict:
         client_id=os.environ["TIDAL_CLIENT_ID"],
     )
 
+    # TODO: move this logic into a UpcomingPlaylistClient class
+    # TODO: add scheduling of removal 
     tidal_client = TidalClient(api_key=access_token)
-    artist_id = tidal_client.get_artist_id(gig.artist.name)
+    artist_id = tidal_client.get_artist_id(gig.artist)
     track_ids = tidal_client.get_ten_tracks_for_artist(artist_id)
     tidal_client.add_tracks_to_playlist(playlist_id=integration.upcomingGigPlaylistId, track_ids=track_ids)
 
