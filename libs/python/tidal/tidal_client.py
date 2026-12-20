@@ -45,8 +45,8 @@ class TidalClient:
         tracks = [{"id": track_id, "type": "tracks"} for track_id in track_ids]
         response = requests.post(
             f"{self.tidal_base_url}/playlists/{playlist_id}/relationships/items",
-            headers={"Authorization": f"Bearer {self.api_key}"},
-            body={"data": tracks, "meta": {"onDuplicates": "SKIP"}},
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/vnd.api+json"},
+            json={"data": tracks, "meta": {"onDuplicates": "SKIP"}},
         )
         response.raise_for_status()
         return response.json()

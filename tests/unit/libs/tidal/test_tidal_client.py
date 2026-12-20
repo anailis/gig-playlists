@@ -75,3 +75,25 @@ def test_get_ten_tracks_for_artist_makes_correct_api_call_and_returns_10_items(t
         params={"include": ["tracks"], "collapseBy": "FINGERPRINT"},
         headers={"Authorization": "Bearer test-api-key"},
     )
+
+
+def test_add_tracks_to_playlist_makes_correct_api_call():
+    client = TidalClient(api_key="test-api-key")
+
+    with patch("tidal.tidal_client.requests.post") as mock_post:
+        client.add_tracks_to_playlist(playlist_id="playlist-id", track_ids=["track-1", "track-2"])
+
+    mock_post.assert_called_once_with(
+        "https://openapi.tidal.com/v2/playlists/playlist-id/relationships/items",
+        headers={
+            "Authorization": "Bearer test-api-key",
+            "Content-Type": "application/vnd.api+json",
+        },
+        json={
+            "data": [
+                {"id": "track-1", "type": "tracks"},
+                {"id": "track-2", "type": "tracks"},
+            ],
+            "meta": {"onDuplicates": "SKIP"},
+        },
+    )
